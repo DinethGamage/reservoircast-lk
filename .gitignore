@@ -1,0 +1,17 @@
+# Python environment and temporary files (too big, and different on every computer)
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+catboost_info/
+
+# Raw data: anyone can get it again with src/01_download_data.py
+data/raw/
+
+# Private notes, not part of the project
+PROJECT_GUIDE.md
+TOPIC_COMPARISON.md
+
+# Secrets
+.env
+.streamlit/secrets.toml
