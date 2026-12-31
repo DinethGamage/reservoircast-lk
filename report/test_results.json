@@ -42,28 +42,28 @@
       "warnings": 236,
       "correct_warnings": 198,
       "precision": 0.839,
-      "recall": 0.184
+      "recall": 0.1844
     },
     "CatBoost": {
       "cases": 1074,
       "warnings": 554,
       "correct_warnings": 399,
-      "precision": 0.72,
-      "recall": 0.372
+      "precision": 0.7202,
+      "recall": 0.3715
     },
     "LightGBM": {
       "cases": 1074,
       "warnings": 321,
       "correct_warnings": 247,
-      "precision": 0.769,
+      "precision": 0.7695,
       "recall": 0.23
     },
     "Final model": {
       "cases": 1074,
       "warnings": 430,
       "correct_warnings": 328,
-      "precision": 0.763,
-      "recall": 0.305
+      "precision": 0.7628,
+      "recall": 0.3054
     }
   },
   "share_within_10_points": 0.702,
@@ -156,27 +156,13 @@
     "Alikota ara": 17.24
   },
   "shap": {
-    "storage_now": 3.407,
-    "season_cos": 3.231,
-    "season_sin": 1.852,
-    "reservoir": 0.995,
-    "change_7d": 0.64,
-    "rain_30d": 0.627,
-    "rain_3d": 0.531,
-    "usual_change": 0.459,
-    "range_storage": 0.385,
-    "rain_60d": 0.372,
-    "last_year_level": 0.364,
-    "capacity_acft": 0.236,
-    "range": 0.231,
-    "change_14d": 0.202,
-    "tmax_14d": 0.2,
-    "longitude": 0.192,
-    "range_change_7d": 0.156,
-    "change_30d": 0.134,
-    "latitude": 0.129,
-    "rain_14d": 0.12,
-    "rain_90d": 0.12,
-    "rain_7d": 0.11
+    "Time of year": 4.068,
+    "Storage today": 3.407,
+    "Recent rain": 1.419,
+    "Which reservoir": 1.403,
+    "Recent change in storage": 0.852,
+    "Same time in earlier years": 0.694,
+    "Other reservoirs in the area": 0.405,
+    "Recent temperature": 0.2
   }
 }

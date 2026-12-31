@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 from features import FEATURES, TARGET, build_features, load_data, split_by_time
-from model import ReservoirModel, catboost_input, make_linear_baseline, nice, scores, to_storage
+from model import ReservoirModel, catboost_input, make_linear_baseline, scores, to_storage
 
 REPORT = Path(__file__).resolve().parent.parent / "report"
 LOW = 30   # "low water" limit used in the app. Our own choice, not an official limit.
@@ -51,8 +51,8 @@ def low_water_scores(test, predicted):
     hits = int((becomes_low & warned).sum())
     return {
         "cases": int(becomes_low.sum()), "warnings": int(warned.sum()), "correct_warnings": hits,
-        "precision": round(hits / max(warned.sum(), 1), 3),
-        "recall": round(hits / max(becomes_low.sum(), 1), 3),
+        "precision": round(hits / max(warned.sum(), 1), 4),
+        "recall": round(hits / max(becomes_low.sum(), 1), 4),
     }
 
 
@@ -142,11 +142,10 @@ def main():
     # ---- SHAP: how much does each clue move the prediction? ----
     sample = test.sample(min(5000, len(test)), random_state=42)
     shap_values = model.explain(sample)
-    power = pd.Series(np.abs(shap_values).mean(axis=0), index=FEATURES).sort_values()
+    power = shap_values.abs().mean().sort_values()
 
-    figure, axis = plt.subplots(figsize=(8, 4.6))
-    top = power.tail(12)
-    bars = axis.barh([nice(n) for n in top.index], top.values, height=0.6, color=BLUE)
+    figure, axis = plt.subplots(figsize=(8, 3.8))
+    bars = axis.barh(power.index, power.values, height=0.6, color=BLUE)
     axis.bar_label(bars, fmt="%.1f", padding=4, color=INK)
     axis.set_title("What the model uses most (SHAP)")
     axis.set_xlabel("Average push on the prediction (points)")

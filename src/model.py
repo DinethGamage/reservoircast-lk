@@ -7,6 +7,7 @@ from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
+import pandas as pd
 from catboost import CatBoostRegressor, Pool
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -15,27 +16,22 @@ from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_err
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from features import CATEGORICAL, FEATURES, MAX_PCT, NUMERIC
+from features import CATEGORICAL, CHANGE_DAYS, FEATURES, MAX_PCT, NUMERIC, RAIN_DAYS
 
 MODELS = Path(__file__).resolve().parent.parent / "models"
 
 
-# Easy names for charts and the app
-NICE_NAMES = {
-    "storage_now": "Storage today", "usual_change": "Usual change at this time of year",
-    "season_sin": "Time of year (sin)", "season_cos": "Time of year (cos)",
-    "range_storage": "Storage of the area today", "range_change_7d": "Change in the area, 7 days",
-    "last_year_level": "Level at the same time last year", "tmax_14d": "Average max temperature, 14 days",
-    "reservoir": "Reservoir name", "range": "Area name", "capacity_acft": "Capacity",
-    "latitude": "Latitude", "longitude": "Longitude",
+# Clues that belong together, with easy names for charts and the app
+CLUE_GROUPS = {
+    "Storage today": ["storage_now"],
+    "Time of year": ["season_sin", "season_cos"],
+    "Recent rain": [f"rain_{d}d" for d in RAIN_DAYS],
+    "Recent change in storage": [f"change_{d}d" for d in CHANGE_DAYS],
+    "Which reservoir": ["reservoir", "range", "capacity_acft", "latitude", "longitude"],
+    "Same time in earlier years": ["usual_change", "last_year_level"],
+    "Other reservoirs in the area": ["range_storage", "range_change_7d"],
+    "Recent temperature": ["tmax_14d"],
 }
-
-
-def nice(name):
-    if name in NICE_NAMES:
-        return NICE_NAMES[name]
-    kind, days = name.rsplit("_", 1)
-    return f"{'Rain' if kind == 'rain' else 'Storage change'}, last {days[:-1]} days"
 
 
 def make_linear_baseline():
@@ -84,7 +80,7 @@ class ReservoirModel:
 
     def explain(self, data):
         """
-        SHAP values: how many points each clue pushes the prediction up or down.
+        SHAP values: how many points each group of clues pushes the prediction up or down.
         Both libraries calculate them. Their last column is the starting value, not a clue.
         """
         cat = self.catboost.get_feature_importance(
@@ -92,4 +88,5 @@ class ReservoirModel:
         light = self.lightgbm.predict(data[FEATURES], pred_contrib=True)
         values = self.weight * cat + (1 - self.weight) * light
         assert np.allclose(values.sum(axis=1), self.predict_change(data), atol=1e-3)
-        return values[:, :-1]
+        values = pd.DataFrame(values[:, :-1], columns=FEATURES)
+        return pd.DataFrame({name: values[clues].sum(axis=1) for name, clues in CLUE_GROUPS.items()})
