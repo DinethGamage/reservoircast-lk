@@ -54,6 +54,33 @@ def get_newest(data, _model, results):
     return newest
 
 
+@st.cache_data
+def get_history(storage):
+    """
+    Real storage of every reservoir in every week, for the Time machine.
+    If a week has no reading, we use the last one, but only if it is at most 3 weeks old.
+    """
+    table = storage.pivot(index="date", columns="reservoir", values="storage_pct")
+    table = table.resample("W-MON", label="left", closed="left").last().ffill(limit=3)
+    weeks = [f"{day:%Y-%m-%d}" for day in table.index]
+    low = (table < LOW).sum(axis=1)
+
+    def numbers(column, digits):            # None means "no reading"
+        return [None if pd.isna(value) else round(float(value), digits) for value in column]
+
+    return {
+        "weeks": weeks, "start": "2023-01-02", "average": numbers(table.mean(axis=1), 0),
+        # Keep 2 digits here: 29.6% must stay below the 30% limit, not become 30%
+        "levels": {name: numbers(table[name], 2) for name in table},
+        "stories": [
+            {"name": "Driest week", "week": f"{low.idxmax():%Y-%m-%d}", "before": 14, "after": 0,
+             "about": f"{low.max()} reservoirs were below {LOW}%"},
+            {"name": "Cyclone Ditwah", "week": "2025-11-24", "before": 6, "after": 2,
+             "about": "Heavy rain in late November 2025 filled the reservoirs"},
+        ],
+    }
+
+
 def label(percent):
     if percent < LOW:
         return "🔴 Low"
@@ -104,7 +131,7 @@ def pick_reservoir(name):
     st.session_state["reservoir"] = name
 
 
-def map_section(newest, name, day, now, predicted, changed):
+def map_section(newest, history, name, day, now, predicted, changed):
     """The 3D map. A what-if test on the newest day also changes the tank on the map."""
     tanks = []
     for r in newest.itertuples():
@@ -114,10 +141,10 @@ def map_section(newest, name, day, now, predicted, changed):
         tanks.append({
             "name": r.reservoir, "area": area_name(r.range), "lat": r.latitude, "lon": r.longitude,
             "capacity": r.capacity_acft, "date": f"{r.date:%d %b %Y}", "note": note,
-            "now": round(before, 1), "next": round(after, 1),
+            "now": round(before, 2), "next": round(after, 2),
             "from": round(max(0, after - r.spread), 1), "to": round(min(130, after + r.spread), 1),
         })
-    show_map(tanks, {"low": LOW, "good": GOOD}, name, pick_reservoir)
+    show_map(tanks, {"low": LOW, "good": GOOD}, name, history, pick_reservoir)
 
 
 def forecast_page(storage, weather, data, model, results):
@@ -158,7 +185,7 @@ def forecast_page(storage, weather, data, model, results):
     future = row["storage_future"].iloc[0]
 
     with map_place:
-        map_section(get_newest(data, model, results), name, day, now, predicted, changed)
+        map_section(get_newest(data, model, results), get_history(storage), name, day, now, predicted, changed)
 
     with right:
         one, two, three = st.columns(3)

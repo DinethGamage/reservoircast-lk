@@ -5,6 +5,7 @@
     <div class="switch" role="group" aria-label="Which day to show">
       <button type="button" data-mode="now" aria-pressed="false">Today</button>
       <button type="button" data-mode="next" aria-pressed="true">In 28 days</button>
+      <button type="button" data-mode="past" aria-pressed="false">Time machine</button>
     </div>
     <div class="levels" role="group" aria-label="Show or hide levels"></div>
   </div>
@@ -15,6 +16,17 @@
     <button type="button" data-do="spin" aria-label="Turn the map slowly" aria-pressed="false">&#8635;</button>
   </div>
   <p class="help">Drag to turn. Hover over a tank for details. Click it for the full forecast.</p>
+  <div class="time" hidden>
+    <div class="time-top">
+      <button type="button" class="play" aria-label="Play">&#9654;</button>
+      <div class="when"><strong></strong><span></span></div>
+      <div class="stories"></div>
+    </div>
+    <div class="line">
+      <svg preserveAspectRatio="none" aria-hidden="true"></svg>
+      <input type="range" min="0" step="1" aria-label="Choose a week">
+    </div>
+  </div>
   <div class="card" hidden></div>
   <p class="problem" hidden>This browser cannot show 3D. Please use the list of reservoirs below.</p>
 </div>

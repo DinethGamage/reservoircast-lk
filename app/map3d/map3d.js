@@ -40,6 +40,10 @@ class ReservoirMap {
     this.card = root.querySelector(".card");
     this.names = root.querySelector(".names");
     this.levelBox = root.querySelector(".levels");
+    this.timeBox = root.querySelector(".time");
+    this.slider = root.querySelector(".time input");
+    this.playButton = root.querySelector(".play");
+    this.playing = null;
     this.calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.tanks = [];
     this.labels = [];
@@ -68,6 +72,7 @@ class ReservoirMap {
     this.addRing();
     PLACES.forEach(([name, lon, lat]) => this.addLabel(name, lon, lat));
     this.pickedLabel = this.addLabel("", MID_LON, MID_LAT, "picked");
+    this.makeLevelButtons();
     this.addEvents(root);
     this.goHome(true);
 
@@ -77,6 +82,7 @@ class ReservoirMap {
     this.watcher.observe(this.box);
     this.sizer = new ResizeObserver(() => this.resize());
     this.sizer.observe(this.box);
+    this.sizer.observe(this.timeBox);
     this.resize();
     this.renderer.setAnimationLoop((time) => this.draw(time));
   }
@@ -146,8 +152,9 @@ class ReservoirMap {
     return percent < this.limits.good ? LEVELS[1] : LEVELS[2];
   }
 
-  setData({ reservoirs, limits, selected }) {
+  setData({ reservoirs, limits, selected, history }) {
     this.limits = limits;
+    this.setHistory(history);
     reservoirs.forEach((info) => {
       const old = this.tanks.find((tank) => tank.info.name === info.name);
       if (old) old.info = info;                      // keep the tank, the water will move to the new level
@@ -189,31 +196,113 @@ class ReservoirMap {
     return tank;
   }
 
-  percent(tank) { return this.mode === "now" ? tank.info.now : tank.info.next; }
+  percent(tank) {
+    if (this.mode === "past") return this.history.levels[tank.info.name]?.[this.week] ?? null;   // null = no reading
+    return this.mode === "now" ? tank.info.now : tank.info.next;
+  }
 
-  showLevels() {
-    // Count each level, paint the water, and make the three buttons
-    this.levelBox.replaceChildren(...LEVELS.map((level) => {
-      const count = this.tanks.filter((t) => this.levelOf(this.percent(t)) === level).length;
-      const button = element("button");
+  makeLevelButtons() {
+    this.levelButtons = LEVELS.map((level) => {
+      const button = element("button"), dot = element("span", "dot"), text = element("span");
       button.type = "button";
-      button.setAttribute("aria-pressed", String(!this.hiddenLevels.has(level.id)));
       button.title = "Click to show or hide";
-      const dot = element("span", "dot");
       dot.style.background = level.color;
-      button.append(dot, element("span", "", `${level.name} ${count}`));
+      button.append(dot, text);
       button.onclick = () => {
         if (!this.hiddenLevels.delete(level.id)) this.hiddenLevels.add(level.id);
         this.showLevels();
       };
-      return button;
-    }));
-    this.tanks.forEach((tank) => {
-      const level = this.levelOf(this.percent(tank));
-      tank.water.material.color.set(level.color);
-      tank.water.material.emissive.set(level.color);
-      tank.group.visible = !this.hiddenLevels.has(level.id);
+      this.levelBox.append(button);
+      return { level, button, text };
     });
+  }
+
+  showLevels() {
+    // Paint the water and count each level
+    const counts = { low: 0, medium: 0, good: 0 };
+    this.tanks.forEach((tank) => {
+      const percent = this.percent(tank);
+      const level = percent === null ? null : this.levelOf(percent);
+      if (level) counts[level.id] += 1;
+      tank.water.visible = level !== null;            // no reading: an empty glass
+      if (level) {
+        tank.water.material.color.set(level.color);
+        tank.water.material.emissive.set(level.color);
+      }
+      tank.group.visible = !level || !this.hiddenLevels.has(level.id);
+    });
+    this.levelButtons.forEach(({ level, button, text }) => {
+      text.textContent = `${level.name} ${counts[level.id]}`;
+      button.setAttribute("aria-pressed", String(!this.hiddenLevels.has(level.id)));
+    });
+  }
+
+  /* ---------- Time machine: one step is one week of real readings ---------- */
+
+  setHistory(history) {
+    if (this.history) return;
+    this.history = history;
+    const last = history.weeks.length - 1;
+    this.slider.max = last;
+    this.week = Math.max(0, history.weeks.indexOf(history.start));
+
+    // Small bars: average storage of all reservoirs in each week
+    const picture = this.timeBox.querySelector("svg"), space = "http://www.w3.org/2000/svg";
+    picture.setAttribute("viewBox", `0 0 ${last + 1} 100`);
+    history.average.forEach((value, i) => {
+      if (value === null) return;
+      const bar = document.createElementNS(space, "rect");
+      Object.entries({ x: i, y: 100 - value, width: 1.02, height: value, fill: "#4fa3c7" })
+        .forEach(([name, number]) => bar.setAttribute(name, number));
+      picture.append(bar);
+    });
+
+    history.stories.forEach((story) => {
+      const button = element("button", "", story.name);
+      button.type = "button";
+      button.title = story.about;
+      button.onclick = () => {
+        const middle = history.weeks.indexOf(story.week);
+        this.goHome();
+        this.showWeek(Math.max(0, middle - story.before));
+        this.play(true, Math.min(last, middle + story.after), 2.5);
+      };
+      this.timeBox.querySelector(".stories").append(button);
+    });
+  }
+
+  showWeek(week) {
+    this.week = week;
+    this.slider.value = week;
+    const day = new Date(`${this.history.weeks[week]}T00:00:00`), average = this.history.average[week];
+    const month = day.getMonth() + 1, season = month >= 4 && month <= 9 ? "Yala season" : "Maha season";
+    const text = day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    this.timeBox.querySelector(".when strong").textContent =
+      day.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    this.timeBox.querySelector(".when span").textContent =
+      average === null ? "No readings in the data for this time" : `Week of ${text}, ${season}, average ${average}% full`;
+    this.slider.setAttribute("aria-valuetext", text);
+    this.showLevels();
+    if (this.hovered) this.fillCard(this.hovered.info);
+  }
+
+  play(on, stopAt = this.history.weeks.length - 1, speed = 8) {
+    if (on && this.week >= stopAt) this.showWeek(0);  // at the end: start again
+    this.playing = on ? { stopAt, speed, clock: 0 } : null;
+    this.playButton.textContent = on ? "\u23F8" : "\u25B6";
+    this.playButton.setAttribute("aria-label", on ? "Pause" : "Play");
+  }
+
+  stepTime(passed) {
+    const p = this.playing;
+    p.clock += passed * p.speed;                      // speed = weeks in one second
+    const steps = Math.floor(p.clock);
+    if (!steps) return;
+    p.clock -= steps;
+    let week = Math.min(p.stopAt, this.week + steps);
+    while (week < p.stopAt && this.history.average[week] === null) week++;   // jump over the gap in 2021
+    this.showWeek(week);
+    if (week >= p.stopAt) this.play(false);
   }
 
   /* ---------- Mouse, touch and buttons ---------- */
@@ -250,9 +339,18 @@ class ReservoirMap {
       button.onclick = () => {
         this.mode = button.dataset.mode;
         root.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+        const past = this.mode === "past";
+        this.timeBox.hidden = !past;
+        this.box.classList.toggle("past", past);
+        this.resize();
+        if (past) this.showWeek(this.week);
+        else this.play(false);
         this.showLevels();
+        if (this.hovered) this.fillCard(this.hovered.info);
       };
     });
+    this.playButton.onclick = () => this.play(!this.playing);
+    this.slider.oninput = () => { this.play(false); this.showWeek(Number(this.slider.value)); };
     this.spinButton = root.querySelector('[data-do="spin"]');
     const actions = { in: () => this.zoom(0.7), out: () => this.zoom(1.4), home: () => this.goHome(),
       spin: () => this.spin(!this.controls.autoRotate) };
@@ -276,6 +374,15 @@ class ReservoirMap {
       line.append(element("span", "", name), bar, element("b", "", `${Math.round(value)}%`));
       return line;
     };
+    if (this.mode === "past") {
+      const value = this.history.levels[info.name]?.[this.week] ?? null;
+      return this.card.replaceChildren(
+        element("h4", "", info.name),
+        element("p", "area", `${info.area} area`),
+        value === null ? element("p", "small", "No reading in this week") : row("That week", value),
+        row("Now", info.now),
+        element("p", "small", "Real readings, not predictions"));
+    }
     const level = this.levelOf(info.next), result = element("div", "result"), dot = element("span", "dot");
     dot.style.background = level.color;
     result.append(dot, element("span", "", `Expected: ${level.name}`));
@@ -335,8 +442,11 @@ class ReservoirMap {
   /* ---------- Drawing, many times every second ---------- */
 
   resize() {
-    const { clientWidth: width, clientHeight: height } = this.box;
-    if (!width || !height) return;
+    // The timeline needs its own space, so the island is drawn above it
+    const width = this.box.clientWidth, height = this.box.clientHeight - this.timeBox.offsetHeight;
+    if (!width || height <= 0) return;
+    this.viewHeight = height;
+    this.canvas.style.height = `${height}px`;
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -344,7 +454,7 @@ class ReservoirMap {
 
   toScreen(spot) {
     const p = spot.clone().project(this.camera);
-    return [((p.x + 1) / 2) * this.box.clientWidth, ((1 - p.y) / 2) * this.box.clientHeight, p.z < 1];
+    return [((p.x + 1) / 2) * this.box.clientWidth, ((1 - p.y) / 2) * this.viewHeight, p.z < 1];
   }
 
   draw(time) {
@@ -361,6 +471,7 @@ class ReservoirMap {
       if (f.t === 1) this.flight = null;
     }
     this.controls.update();
+    if (this.playing) this.stepTime(passed);
 
     const speed = this.calm ? 1 : 1 - Math.exp(-passed * 4);
     this.tanks.forEach((tank) => {
@@ -399,7 +510,7 @@ class ReservoirMap {
       top.y += TANK_HEIGHT * this.hovered.group.scale.x;
       const [x, y] = this.toScreen(top), { offsetWidth: w, offsetHeight: h } = this.card;
       const left = x + 22 + w > this.box.clientWidth ? x - w - 22 : x + 22;
-      const down = Math.min(this.box.clientHeight - h - 10, Math.max(10, y - h / 2));
+      const down = Math.min(this.viewHeight - h - 10, Math.max(10, y - h / 2));
       this.card.style.transform = `translate(${Math.max(8, left)}px, ${down}px)`;
     }
   }

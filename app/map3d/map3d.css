@@ -23,6 +23,22 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .help { position: absolute; left: 18px; bottom: 14px; margin: 0; max-width: 60%; color: #b9d3de; font-size: 13px; }
 .problem { position: absolute; inset: 45% 20px auto; text-align: center; }
 
+.time { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 10px 14px 8px; border-radius: 14px;
+  background: rgba(4, 22, 32, .8); }
+.time-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.play { width: 42px; height: 42px; border-radius: 50%; background: #eaf4f8; color: #0a3347; font-size: 16px; flex: none; }
+.when strong { display: block; font-size: 19px; line-height: 1.2; }
+.when span { color: #b9d3de; font-size: 13px; }
+.stories { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.stories button { padding: 7px 12px; border-radius: 9px; background: rgba(255, 255, 255, .1); }
+.stories button:hover { background: rgba(255, 255, 255, .2); }
+.line { position: relative; height: 44px; margin-top: 8px; }
+.line svg { position: absolute; inset: 0 0 12px; width: 100%; height: 32px; }
+.line input { position: absolute; left: 0; bottom: 0; width: 100%; height: 24px; margin: 0; cursor: pointer;
+  accent-color: #ffffff; }
+.map.past .zoom { bottom: 146px; }
+.map.past .help { display: none; }
+
 .names span { position: absolute; left: 0; top: 0; color: #d5e6ec; font-size: 12px; white-space: nowrap;
   text-shadow: 0 0 4px #04161f, 0 0 4px #04161f; pointer-events: none; }
 .names .picked { font-size: 14px; font-weight: 600; color: #ffffff; }
@@ -43,4 +59,7 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
   .map { height: 540px; }
   .help { max-width: 70%; }
   .switch button, .levels button { padding: 7px 9px; }
+  .stories { margin-left: 0; }
+  .map.past { height: 700px; }
+  .map.past .zoom { bottom: 250px; }
 }

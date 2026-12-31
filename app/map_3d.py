@@ -20,7 +20,7 @@ def make_component():
     return st.components.v2.component("reservoir_map", html=read("map3d.html"), css=read("map3d.css"), js=script)
 
 
-def show_map(reservoirs, limits, selected, on_pick):
+def show_map(reservoirs, limits, selected, history, on_pick):
     """Draw the map. on_pick(name) runs when the user clicks a reservoir."""
     def clicked():
         name = st.session_state["map3d"].get("picked")
@@ -28,4 +28,5 @@ def show_map(reservoirs, limits, selected, on_pick):
             on_pick(name)
 
     make_component()(key="map3d", on_picked_change=clicked,
-                     data={"reservoirs": reservoirs, "limits": limits, "selected": selected})
+                     data={"reservoirs": reservoirs, "limits": limits, "selected": selected,
+                           "history": history})
