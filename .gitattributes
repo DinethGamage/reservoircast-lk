@@ -1,0 +1,2 @@
+# Never change line endings inside the saved models, or they will not load
+models/* -text
