@@ -9,6 +9,7 @@
 globalThis.reservoirThree = THREE;                   // the forecast tiles use the same library
 const UNITS = 10, MID_LON = 80.78, MID_LAT = 7.85;
 const TANK_HEIGHT = 2.1;
+const DEEP_SEA = -0.31;                               // deeper than this, the sea is not drawn
 const LEVELS = [
   { id: "low", name: "Low", color: "#dc3c3d" },
   { id: "medium", name: "Medium", color: "#fbb315" },
@@ -55,7 +56,7 @@ class ReservoirMap {
     this.flight = null;
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.speed = new SpeedGuard(this.renderer, () => this.resize(), 0.5);
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
     this.controls = new THREE.OrbitControls(this.camera, this.canvas);
@@ -88,6 +89,11 @@ class ReservoirMap {
     this.renderer.setAnimationLoop((time) => this.draw(time));
   }
 
+  /* The map draws only while something moves. Call this after every change. */
+  wake(seconds = 0.6) {
+    this.awakeUntil = Math.max(this.awakeUntil ?? 0, performance.now() + seconds * 1000);
+  }
+
   /* ---------- The island and the sea ---------- */
 
   heightAt(lon, lat) {
@@ -113,12 +119,13 @@ class ReservoirMap {
       const y = this.heights[i];
       points.set([toX(west + (i % columns) * step), y, toZ(north - Math.floor(i / columns) * step)], i * 3);
       const color = y > 0 ? paint(landStops, y) : paint(seaStops, y);
-      const solid = y > 0 ? 1 : Math.min(1, Math.max(0, (y + 0.31) / 0.17)) ** 1.5;   // deep sea fades away
+      const solid = y > 0 ? 1 : Math.min(1, Math.max(0, (y - DEEP_SEA) / 0.17)) ** 1.5;   // deep sea fades away
       colors.set([color.r, color.g, color.b, solid], i * 4);
     }
     const corners = [];
     for (let r = 0; r < rows - 1; r++) for (let c = 0; c < columns - 1; c++) {
       const i = r * columns + c;
+      if (Math.max(this.heights[i], this.heights[i + 1], this.heights[i + columns], this.heights[i + columns + 1]) < DEEP_SEA) continue;
       corners.push(i, i + columns, i + 1, i + 1, i + columns, i + columns + 1);
     }
     const shape = new THREE.BufferGeometry();
@@ -162,11 +169,13 @@ class ReservoirMap {
       else this.tanks.push(this.makeTank(info));
     });
     this.showLevels();
+    this.wake();
     if (this.hovered) this.fillCard(this.hovered.info);
     const tank = this.tanks.find((t) => t.info.name === selected) ?? null;
     if (tank !== this.selected) {
       const first = this.selected === null;
       this.selected = tank;
+      this.wake(4);                                   // the ring moves for 4 seconds, then it rests
       if (tank && !first) this.flyTo(tank);
     }
     this.pickedLabel.node.textContent = tank ? tank.info.name : "";
@@ -220,6 +229,7 @@ class ReservoirMap {
 
   showLevels() {
     // Paint the water and count each level
+    this.wake();
     const counts = { low: 0, medium: 0, good: 0 };
     this.tanks.forEach((tank) => {
       const percent = this.percent(tank);
@@ -360,6 +370,7 @@ class ReservoirMap {
 
   hover(tank) {
     if (tank === this.hovered) return;
+    this.wake();
     this.hovered = tank;
     this.canvas.classList.toggle("over", Boolean(tank));
     this.card.hidden = !tank;
@@ -397,6 +408,7 @@ class ReservoirMap {
   pick(tank) {
     if (tank === this.selected) return this.flyTo(tank);
     this.selected = tank;
+    this.wake(4);
     this.pickedLabel.node.textContent = tank.info.name;
     this.flyTo(tank);
     this.send("picked", tank.info.name);              // tells Python which reservoir was clicked
@@ -405,6 +417,7 @@ class ReservoirMap {
   /* ---------- Camera ---------- */
 
   fly(target, position, jump = false) {
+    this.wake();
     if (jump || this.calm) {
       this.controls.target.copy(target);
       this.camera.position.copy(position);
@@ -451,6 +464,7 @@ class ReservoirMap {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.wake();
   }
 
   toScreen(spot) {
@@ -459,8 +473,10 @@ class ReservoirMap {
   }
 
   draw(time) {
-    const passed = Math.min(0.1, (time - this.lastTime) / 1000);
+    const passed = Math.min(0.5, (time - this.lastTime) / 1000);
     this.lastTime = time;
+    this.speed.frame(time, this.drew);
+    this.drew = false;
     if (!this.visible) return;                        // save battery when the map is off screen
 
     if (this.flight) {
@@ -471,13 +487,20 @@ class ReservoirMap {
       this.camera.position.lerpVectors(f.fromPosition, f.position, ease);
       if (f.t === 1) this.flight = null;
     }
-    this.controls.update();
+    if (this.controls.update() || this.flight || this.playing) this.wake();
     if (this.playing) this.stepTime(passed);
+    if (performance.now() > this.awakeUntil) {        // nothing moves: keep the last picture
+      if (this.speed.sharpen(true)) this.renderer.render(this.scene, this.camera);
+      return;
+    }
+    this.speed.sharpen(false);
+    this.drew = true;
 
     const speed = this.calm ? 1 : 1 - Math.exp(-passed * 4);
     this.tanks.forEach((tank) => {
       const goal = Math.max(0.02, Math.min(1, this.percent(tank) / 100));
       tank.fill += (goal - tank.fill) * speed;
+      if (Math.abs(goal - tank.fill) > 0.002) this.wake();
       const height = TANK_HEIGHT * 0.97 * tank.fill;
       tank.water.scale.y = height;
       tank.water.position.y = height / 2 + 0.02;

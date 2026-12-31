@@ -204,11 +204,11 @@ def forecast_page(storage, weather, data, model, results):
     st.session_state["shown"] = {"predicted": predicted, "truth": None if pd.isna(future) else float(future)}
 
     chart_place, why_place = st.columns([1.35, 1], gap="small")
-    with chart_place, st.container(key="chart"):
+    with chart_place, st.container(key="chart", height="stretch"):
         st.subheader("The last 6 months and the next 28 days", anchor=False)
         st.altair_chart(storage_chart(storage, name, day, future_day, now, predicted, low_end, high_end), width="stretch")
         st.caption(f"Dashed line = {LOW}% (low water). Pink bar = usual range. Every dot is one reading.")
-    with why_place, st.container(key="why"):
+    with why_place, st.container(key="why", height="stretch"):
         st.subheader("Why this prediction?", anchor=False)
         st.altair_chart(why_chart(model.explain(row).iloc[0]), width="stretch")
         st.caption("Blue clues push the prediction up and orange clues push it down. The numbers are points (SHAP values).")

@@ -23,10 +23,10 @@ def read(name):
 def make_component(name):
     if name == "map":
         script = "\n".join([read("map3d/three.bundle.js"), f"const TERRAIN = {read('map3d/terrain.json')};",
-                            read("map3d/map3d.js")])
+                            read("ui/speed.js"), read("map3d/map3d.js")])
         html, css = read("map3d/map3d.html"), read("map3d/map3d.css")
     else:
-        script = read("ui/lean.js") + "\n" + read(f"ui/{name}.js")
+        script = "\n".join([read("ui/lean.js"), read("ui/speed.js"), read(f"ui/{name}.js")])
         html, css = read(f"ui/{name}.html"), read("ui/tiles.css")
     return st.components.v2.component(f"reservoir_{name}", html=html, css=css, js=script)
 

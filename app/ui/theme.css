@@ -30,7 +30,7 @@
   background: linear-gradient(var(--tile-top), var(--tile) 130px); border-radius: 20px; padding: 22px 24px;
   box-shadow: var(--raised); }
 .st-key-controls { gap: 1.35rem; }
-[data-testid="stColumn"]:has(.st-key-controls) > div { height: 100%; }
+[data-testid="stColumn"]:has(.st-key-controls, .st-key-chart, .st-key-why) > div { height: 100%; }
 .st-key-controls h3, .st-key-chart h3, .st-key-why h3, .tile h3 { margin: 0; padding: 0; font: 600 24px/1.15 var(--title); }
 [data-testid="stSlider"] [role="slider"], [data-testid="stSlider"] [data-testid="stSliderThumb"] {
   width: 22px; height: 22px; background: linear-gradient(#ffffff, #b9dcea);

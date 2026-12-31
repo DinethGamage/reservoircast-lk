@@ -14,9 +14,10 @@ class Wewa {
     this.marks = this.box.querySelector(".marks");
     this.marks.replaceChildren();
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.speed = new SpeedGuard(this.renderer, () => this.resize(), 0.75);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;       // shadows are calculated again only when something big moves
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     this.level = 0;
@@ -272,6 +273,8 @@ class Wewa {
     const { clientWidth: width, clientHeight: height } = this.box;
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.nextTime = 0;
     this.camera.aspect = width / height;
     // Go further away in a narrow tile, so the whole model fits
     const far = Math.max(1.12, 1.24 / this.camera.aspect);
@@ -281,13 +284,19 @@ class Wewa {
   }
 
   draw(time) {
-    const passed = Math.min(0.1, (time - this.lastTime) / 1000);
+    this.speed.frame(time, this.drew);
+    this.drew = false;
+    if (!this.visible || !this.data) { this.lastTime = time; return; }
+    if (time < this.nextTime) return;
+    this.nextTime = time + (this.speed.slow ? 60 : 30);   // calm water needs only 30 pictures in a second
+    this.drew = true;
+    const passed = Math.min(0.5, (time - this.lastTime) / 1000);
     this.lastTime = time;
-    if (!this.visible || !this.data) return;
     const goal = this.future ? this.data.predicted : this.data.now;
     this.level += (goal - this.level) * (CALM ? 1 : 1 - Math.exp(-passed * 2.6));
     this.turn += (this.turnGoal - this.turn) * (CALM ? 1 : 1 - Math.exp(-passed * 5));
     this.model.rotation.y = this.turn;
+    if (Math.abs(goal - this.level) > 0.2 || Math.abs(this.turnGoal - this.turn) > 0.004) this.renderer.shadowMap.needsUpdate = true;
     this.moveWater(time / 1000);
     if (!CALM) this.moveRain(passed);
     this.renderer.render(this.scene, this.camera);
