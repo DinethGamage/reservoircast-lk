@@ -6,6 +6,7 @@
 
   Map units: 10 units = 1 degree. x = east, y = up, z = south.
 */
+globalThis.reservoirThree = THREE;                   // the forecast tiles use the same library
 const UNITS = 10, MID_LON = 80.78, MID_LAT = 7.85;
 const TANK_HEIGHT = 2.1;
 const LEVELS = [
@@ -424,8 +425,8 @@ class ReservoirMap {
   }
 
   goHome(jump = false) {
-    const far = this.box.clientWidth < 640 ? 1.25 : 1;
-    this.fly(new THREE.Vector3(0, 0, 1.6), new THREE.Vector3(0, 41 * far, 34 * far), jump);
+    const phone = this.box.clientWidth < 640, far = phone ? 1.35 : 1;
+    this.fly(new THREE.Vector3(0, 0, phone ? -0.8 : 1.6), new THREE.Vector3(0, 41 * far, 34 * far), jump);
   }
 
   zoom(factor) {

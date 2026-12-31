@@ -1,0 +1,70 @@
+/* The look of the whole page. Tiles are raised: light comes from the top, the shadow falls below. */
+:root {
+  --page: #071d28; --tile-top: #133a4b; --tile: #0d2c3a; --line: #1d4557;
+  --text: #eaf4f8; --soft: #a9c6d2; --water: #2fa9cf; --lotus: #d9699a; --clay: #d98348;
+  --raised: inset 0 1px 0 rgba(255, 255, 255, .1), 0 2px 0 #051620, 0 22px 34px -16px rgba(0, 0, 0, .7);
+  --title: "Gemunu Libre", sans-serif;
+}
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { max-width: 1360px; padding: 1.5rem 2rem 4rem; }
+
+/* Name of the app, with the page buttons on the same line */
+.brand { display: flex; align-items: center; gap: 16px; }
+.brand img { width: 58px; height: 58px; flex: none; }
+.brand h1 { margin: 0; padding: 0; font: 700 40px/1 var(--title); letter-spacing: 0; }
+.brand p { margin: 5px 0 0; color: var(--soft); font-size: 16px; }
+.stTabs [role="tablist"] { position: relative; z-index: 5; width: fit-content; margin: 0; padding: 5px; gap: 4px; border: 0;
+  border-radius: 16px; background: #05161f; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .07); }
+.stTabs [role="tab"] { height: 40px; padding: 0 20px; margin: 0; border-radius: 12px; color: var(--soft); border: 0;
+  transition: color .2s, background .2s; }
+.stTabs [role="tab"] p { font-size: 16px; }
+.stTabs [role="tab"]:hover { color: var(--text); }
+.stTabs [role="tab"][aria-selected="true"] { color: #ffffff; background: linear-gradient(#1c5167, #133e51);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 3px 8px rgba(0, 0, 0, .45); }
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"],
+.stTabs .react-aria-SelectionIndicator { display: none !important; }
+@media (min-width: 900px) { .stTabs [role="tablist"] { margin: -74px 0 14px auto; } }
+
+/* Tiles made by Streamlit */
+.st-key-controls, .st-key-chart, .st-key-why, .tile {
+  background: linear-gradient(var(--tile-top), var(--tile) 130px); border-radius: 20px; padding: 22px 24px;
+  box-shadow: var(--raised); }
+.st-key-controls { gap: 1.35rem; }
+[data-testid="stColumn"]:has(.st-key-controls) > div { height: 100%; }
+.st-key-controls h3, .st-key-chart h3, .st-key-why h3, .tile h3 { margin: 0; padding: 0; font: 600 24px/1.15 var(--title); }
+[data-testid="stSlider"] [role="slider"], [data-testid="stSlider"] [data-testid="stSliderThumb"] {
+  width: 22px; height: 22px; background: linear-gradient(#ffffff, #b9dcea);
+  box-shadow: 0 3px 7px rgba(0, 0, 0, .5); }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--soft); opacity: 1; }
+
+/* About page */
+.about { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.about .tile { grid-column: span 2; }
+.about .wide { grid-column: span 3; }
+.about .full { grid-column: 1 / -1; }
+.about p, .about li { color: #cfe2ea; font-size: 16px; line-height: 1.55; }
+.about p { margin: 8px 0 0; }
+.about a { color: #7fd0e8; }
+.about ul { margin: 10px 0 0; padding-left: 20px; }
+.about .big { font: 700 64px/1 var(--title); color: var(--text); }
+.about .big + p { margin-top: 4px; }
+.score { display: grid; grid-template-columns: 170px 1fr 130px; gap: 14px; align-items: center; margin-top: 16px; font-size: 16px; }
+.score .bar { height: 26px; border-radius: 6px; background: #05161f; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .5); }
+.score .bar i { display: block; height: 100%; border-radius: 0 6px 6px 0; background: #6f8f9c; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .22); }
+.score .bar .ours { background: var(--water); }
+.score b { font: 600 22px/1 var(--title); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 16px; }
+.steps strong { font: 600 20px/1.2 var(--title); color: var(--text); }
+.steps span { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 10px; border-radius: 12px;
+  font: 700 21px/1 var(--title); background: linear-gradient(#2586a6, #17627c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 8px rgba(0, 0, 0, .4); }
+
+@media (max-width: 900px) {
+  [data-testid="stMainBlockContainer"] { padding: 1rem 1rem 3rem; }
+  .brand h1 { font-size: 32px; }
+  .stTabs [role="tablist"] { margin: 6px 0 10px; }
+  .stTabs [role="tab"] { padding: 0 13px; }
+  .about .tile, .about .wide { grid-column: 1 / -1; }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .score { grid-template-columns: 1fr auto; }
+  .score .bar { grid-column: 1 / -1; grid-row: 2; }
+}

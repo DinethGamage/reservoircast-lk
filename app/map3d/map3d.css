@@ -1,5 +1,5 @@
-.map { position: relative; height: 640px; border-radius: 16px; overflow: hidden; color: #eaf4f8;
-  background: radial-gradient(circle at 50% 35%, #12566f 0%, #0a3347 45%, #061c29 100%);
+.map { position: relative; height: 640px; overflow: hidden; color: #eaf4f8;
+  background: radial-gradient(ellipse closest-side, #156782 0%, #11506a 45%, #071d28 100%);   /* ends in the page colour */
   font-family: var(--st-font, sans-serif); font-size: 14px; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 canvas.over { cursor: pointer; }
@@ -9,7 +9,8 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .top { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; flex-wrap: wrap;
   gap: 10px; justify-content: space-between; pointer-events: none; }
 .top > * { pointer-events: auto; }
-.switch, .levels, .zoom { background: rgba(4, 22, 32, .72); border-radius: 12px; padding: 4px; display: flex; gap: 2px; }
+.switch, .levels, .zoom { background: #0f3341; border-radius: 14px; padding: 5px; display: flex; gap: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 2px 0 #051620, 0 12px 20px -8px rgba(0, 0, 0, .6); }
 .switch button, .levels button { padding: 7px 14px; border-radius: 9px; }
 .switch button[aria-pressed="true"] { background: #eaf4f8; color: #0a3347; font-weight: 600; }
 .levels button { display: flex; align-items: center; gap: 7px; }
@@ -23,11 +24,11 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 .help { position: absolute; left: 18px; bottom: 14px; margin: 0; max-width: 60%; color: #b9d3de; font-size: 13px; }
 .problem { position: absolute; inset: 45% 20px auto; text-align: center; }
 
-.time { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 10px 14px 8px; border-radius: 14px;
-  background: rgba(4, 22, 32, .8); }
+.time { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 10px 14px 8px; border-radius: 18px;
+  background: linear-gradient(#133a4b, #0d2c3a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 2px 0 #051620; }
 .time-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .play { width: 42px; height: 42px; border-radius: 50%; background: #eaf4f8; color: #0a3347; font-size: 16px; flex: none; }
-.when strong { display: block; font-size: 19px; line-height: 1.2; }
+.when strong { display: block; font: 600 24px/1.1 "Gemunu Libre", sans-serif; }
 .when span { color: #b9d3de; font-size: 13px; }
 .stories { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .stories button { padding: 7px 12px; border-radius: 9px; background: rgba(255, 255, 255, .1); }
@@ -43,9 +44,9 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
   text-shadow: 0 0 4px #04161f, 0 0 4px #04161f; pointer-events: none; }
 .names .picked { font-size: 14px; font-weight: 600; color: #ffffff; }
 
-.card { position: absolute; left: 0; top: 0; width: 236px; padding: 12px 14px; border-radius: 12px;
-  background: rgba(4, 22, 32, .94); box-shadow: 0 8px 26px rgba(0, 0, 0, .45); pointer-events: none; }
-.card h4 { margin: 0; font-size: 16px; color: #ffffff; }
+.card { position: absolute; left: 0; top: 0; width: 236px; padding: 12px 14px; border-radius: 16px;
+  background: linear-gradient(#174456, #0d2c3a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 2px 0 #051620, 0 20px 34px rgba(0, 0, 0, .55); pointer-events: none; }
+.card h4 { margin: 0; font: 600 22px/1.15 "Gemunu Libre", sans-serif; color: #ffffff; }
 .card .area { margin: 0 0 8px; color: #a9c6d2; font-size: 12px; }
 .card .row { display: grid; grid-template-columns: 72px 1fr 42px; align-items: center; gap: 8px; margin: 5px 0; }
 .card .row b { text-align: right; }

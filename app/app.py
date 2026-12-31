@@ -16,14 +16,15 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from components import show_forecast, show_map, show_wall, use_theme  # noqa: E402
 from features import DATA, FEATURES, HORIZON, build_features, load_data, one_reservoir  # noqa: E402
-from map_3d import show_map  # noqa: E402
 from model import ReservoirModel  # noqa: E402
 
 LOW, GOOD = 30, 60                      # our own limits, not official ones
 FIRST_DAY = pd.Timestamp("2025-04-01")  # the model never saw data from this day onwards
 OLD_DAYS = 14                           # readings older than this are marked as old
-BLUE, ORANGE, GREY = "#257de0", "#f47230", "#8a8a8a"
+WATER, LOTUS, CLAY, GREY = "#2fa9cf", "#d9699a", "#d98348", "#a9c6d2"   # the same colours as in ui/theme.css
+PAGES = ["Map and forecast", "All reservoirs", "About"]
 
 st.set_page_config(page_title="ReservoirCast LK", page_icon="💧", layout="wide")
 
@@ -81,12 +82,12 @@ def get_history(storage):
     }
 
 
-def label(percent):
+def level(percent):
     if percent < LOW:
-        return "🔴 Low"
+        return "low"
     if percent < GOOD:
-        return "🟡 Medium"
-    return "🟢 Good"
+        return "medium"
+    return "good"
 
 
 def area_name(name):
@@ -96,10 +97,10 @@ def area_name(name):
 
 def advice(percent):
     if percent < LOW:
-        return "**Water shortage risk.** Plan early: use less water, or choose crops that need less."
+        return "Water shortage risk. Plan early: use less water, or choose crops that need less."
     if percent < GOOD:
-        return "**Use water carefully** and check again next week."
-    return "**Good water level** expected."
+        return "Use water carefully and check again next week."
+    return "There should be enough water."
 
 
 def change_inputs(row, storage, weather, new_storage, new_rain):
@@ -127,8 +128,9 @@ def change_inputs(row, storage, weather, new_storage, new_rain):
 
 
 def pick_reservoir(name):
-    """Runs when the user clicks a tank on the map."""
+    """Runs when the user clicks a tank on the map or a tile on the wall."""
     st.session_state["reservoir"] = name
+    st.session_state["page"] = PAGES[0]
 
 
 def map_section(newest, history, name, day, now, predicted, changed):
@@ -151,9 +153,10 @@ def forecast_page(storage, weather, data, model, results):
     map_place = st.container()               # the map is on top, but drawn last (see the end)
     st.session_state.setdefault("reservoir", "Minneriya")
     names = sorted(data["reservoir"].unique())
-    left, right = st.columns([1, 2], gap="large")
+    left, right = st.columns([1, 3.4], gap="small")
 
-    with left:
+    with left, st.container(key="controls", height="stretch"):
+        st.subheader("Try it", anchor=False)
         name = st.selectbox("Reservoir (or click one on the map)", names, key="reservoir")
         mine = data[(data["reservoir"] == name) & (data["date"] >= FIRST_DAY)]
         days = mine["date"].dt.date
@@ -168,10 +171,10 @@ def forecast_page(storage, weather, data, model, results):
         real_storage = float(row["storage_now"].iloc[0])
         real_rain = float(row["rain_30d"].fillna(0).iloc[0])
         key = f"{name}-{day:%Y%m%d}"         # new reservoir or day -> sliders start again
-        new_storage = st.slider("Storage on that day (% full)", 0.0, 130.0,
-                                round(real_storage, 1), 0.5, key=f"s-{key}")
-        new_rain = st.slider("Rain in the 30 days before (mm)", 0.0, max(1000.0, round(real_rain + 100)),
-                             round(real_rain, 0), 5.0, key=f"r-{key}")
+        new_storage = st.slider("Storage on that day", 0.0, 130.0,
+                                round(real_storage, 1), 0.5, format="%.0f%%", key=f"s-{key}")
+        new_rain = st.slider("Rain in the 30 days before", 0.0, max(1000.0, round(real_rain + 100)),
+                             round(real_rain, 0), 5.0, format="%.0f mm", key=f"r-{key}")
         changed = abs(new_storage - real_storage) > 0.06 or abs(new_rain - real_rain) > 0.6
         if changed:
             st.caption(f"What-if test. Real values: {real_storage:.1f}% full, {real_rain:.0f} mm.")
@@ -188,113 +191,167 @@ def forecast_page(storage, weather, data, model, results):
         map_section(get_newest(data, model, results), get_history(storage), name, day, now, predicted, changed)
 
     with right:
-        one, two, three = st.columns(3)
-        one.metric(f"Storage on {day:%d %b %Y}", f"{now:.0f}%")
-        two.metric(f"Prediction for {future_day:%d %b %Y}", f"{predicted:.0f}%", f"{round(predicted - now):+d} points")
-        three.metric("Expected level", label(predicted))
-        st.write(advice(predicted))
-        st.caption(f"Usual range: {low_end:.0f}% to {high_end:.0f}%. In testing, 8 out of 10 "
-                   f"predictions made in {day:%B} were inside a range of this size.")
-        if pd.notna(future) and not changed:
-            st.success(f"What really happened: **{future:.0f}%**. "
-                       f"The prediction was {abs(future - predicted):.0f} points away.")
+        show_forecast({
+            "name": name, "area": area_name(str(row["range"].iloc[0])),
+            "day": f"{day:%d %b %Y}", "future_day": f"{future_day:%d %b %Y}", "month": f"{day:%B}",
+            "is_newest": bool(day == mine["date"].max()), "changed": bool(changed),
+            "now": now, "real_now": real_storage, "rain": float(new_rain),
+            "predicted": predicted, "low": low_end, "high": high_end,
+            "level": level(predicted), "advice": advice(predicted),
+            "truth": float(future) if pd.notna(future) and not changed else None,
+        })
+    # The automatic test (tests/test_app.py) reads these numbers
+    st.session_state["shown"] = {"predicted": predicted, "truth": None if pd.isna(future) else float(future)}
 
-        past = storage[(storage["reservoir"] == name)
-                       & storage["date"].between(day - pd.Timedelta(days=180), day)]
-        past = past.set_index("date")["storage_pct"].resample("D").mean().reset_index()
-        ahead = pd.DataFrame({"date": [day, future_day], "storage_pct": [now, predicted]})
-        band = pd.DataFrame({"date": [future_day], "low": [low_end], "high": [high_end]})
-        lines = pd.concat([past.assign(line="Real storage"), ahead.assign(line="Prediction")])
-        x = alt.X("date:T", title=None)
-        y = alt.Y("storage_pct:Q", title="% full", scale=alt.Scale(domain=[0, 130]))
-        colour = alt.Color("line:N", title=None, legend=alt.Legend(orient="top"),
-                           scale=alt.Scale(domain=["Real storage", "Prediction"], range=[BLUE, ORANGE]))
-        tips = [alt.Tooltip("date:T", format="%d %b %Y"), alt.Tooltip("storage_pct:Q", format=".0f", title="% full")]
-        chart = (
-            alt.Chart(lines).mark_line(strokeWidth=2, point=alt.OverlayMarkDef(size=14)).encode(x=x, y=y, color=colour, tooltip=tips)
-            + alt.Chart(ahead.tail(1)).mark_circle(size=90, color=ORANGE).encode(x=x, y=y, tooltip=tips)
-            + alt.Chart(band).mark_rule(color=ORANGE, strokeWidth=2, opacity=0.6).encode(x=x, y="low:Q", y2="high:Q")
-            + alt.Chart(pd.DataFrame({"y": [LOW]})).mark_rule(color=GREY, strokeDash=[4, 4]).encode(y="y:Q")
-        )
-        st.altair_chart(chart.properties(height=300), width="stretch")
-        st.caption(f"Dashed line = {LOW}% (low water). Orange bar = usual range.")
+    chart_place, why_place = st.columns([1.35, 1], gap="small")
+    with chart_place, st.container(key="chart"):
+        st.subheader("The last 6 months and the next 28 days", anchor=False)
+        st.altair_chart(storage_chart(storage, name, day, future_day, now, predicted, low_end, high_end), width="stretch")
+        st.caption(f"Dashed line = {LOW}% (low water). Pink bar = usual range. Every dot is one reading.")
+    with why_place, st.container(key="why"):
+        st.subheader("Why this prediction?", anchor=False)
+        st.altair_chart(why_chart(model.explain(row).iloc[0]), width="stretch")
+        st.caption("Blue clues push the prediction up and orange clues push it down. The numbers are points (SHAP values).")
 
-    st.subheader("Why this prediction?")
-    pushes = model.explain(row).iloc[0].rename_axis("clue").reset_index(name="points")
+
+def quiet(chart, height):
+    """The same quiet style for every chart."""
+    return (chart.properties(height=height, background="transparent")
+            .configure_view(strokeWidth=0)
+            .configure_axis(grid=True, gridColor="#1d4557", domain=False, ticks=False, labelColor=GREY, titleColor=GREY,
+                            labelFont="Yaldevi", titleFont="Yaldevi", labelFontSize=13, titleFontSize=13, titleFontWeight="normal")
+            .configure_legend(labelColor="#eaf4f8", labelFont="Yaldevi", labelFontSize=14, symbolStrokeWidth=3))
+
+
+def storage_chart(storage, name, day, future_day, now, predicted, low_end, high_end):
+    past = storage[(storage["reservoir"] == name)
+                   & storage["date"].between(day - pd.Timedelta(days=180), day)]
+    past = past[["date", "storage_pct"]].sort_values("date")
+    past["part"] = (past["date"].diff().dt.days > 10).cumsum()      # do not join readings over a long gap
+    ahead = pd.DataFrame({"date": [day, future_day], "storage_pct": [now, predicted]})
+    band = pd.DataFrame({"date": [future_day], "low": [low_end], "high": [high_end]})
+    lines = pd.concat([past.assign(line="Real storage"), ahead.assign(line="Prediction", part=-1)])
+    x = alt.X("date:T", title=None, axis=alt.Axis(format="%b", tickCount="month", grid=False))
+    y = alt.Y("storage_pct:Q", title="% full", scale=alt.Scale(domain=[0, 130]), axis=alt.Axis(values=[0, 30, 60, 100, 130]))
+    colour = alt.Color("line:N", title=None, legend=alt.Legend(orient="top"),
+                       scale=alt.Scale(domain=["Real storage", "Prediction"], range=[WATER, LOTUS]))
+    tips = [alt.Tooltip("date:T", format="%d %b %Y", title="Day"), alt.Tooltip("storage_pct:Q", format=".0f", title="% full")]
+    water = alt.Gradient(gradient="linear", x1=1, x2=1, y1=1, y2=0,
+                         stops=[alt.GradientStop(color="rgba(47,169,207,0)", offset=0),
+                                alt.GradientStop(color="rgba(47,169,207,0.5)", offset=1)])
+    return quiet(
+        alt.Chart(past).mark_area(color=water).encode(x=x, y=y.stack(None), detail="part:N")
+        + alt.Chart(lines).mark_line(strokeWidth=2.5, point=alt.OverlayMarkDef(size=16)).encode(x=x, y=y, color=colour, detail="part:N", tooltip=tips)
+        + alt.Chart(band).mark_rule(color=LOTUS, strokeWidth=8, opacity=0.45, strokeCap="round").encode(x=x, y="low:Q", y2="high:Q")
+        + alt.Chart(ahead.tail(1)).mark_circle(size=150, color=LOTUS, opacity=1, stroke="#ffffff", strokeWidth=2).encode(x=x, y=y, tooltip=tips)
+        + alt.Chart(pd.DataFrame({"y": [LOW]})).mark_rule(color=GREY, strokeDash=[5, 5]).encode(y="y:Q"), 330)
+
+
+def why_chart(pushes):
+    pushes = pushes.rename_axis("clue").reset_index(name="points")
     pushes = pushes.reindex(pushes["points"].abs().sort_values(ascending=False).index)
     pushes["direction"] = pushes["points"].map(lambda p: "Pushes up" if p > 0 else "Pushes down")
-    bars = alt.Chart(pushes).mark_bar().encode(
-        x=alt.X("points:Q", title="Push on the prediction (points)"),
-        y=alt.Y("clue:N", sort=None, title=None, axis=alt.Axis(labelLimit=300)),
-        color=alt.Color("direction:N", title=None, legend=alt.Legend(orient="top"),
-                        scale=alt.Scale(domain=["Pushes up", "Pushes down"], range=[BLUE, ORANGE])),
-        tooltip=["clue", alt.Tooltip("points:Q", format="+.1f")],
-    )
-    st.altair_chart(bars.properties(height=340), width="stretch")
-    st.caption("How much each group of clues moves this prediction (SHAP values).")
+    pushes["text"] = pushes["points"].map("{:+.1f}".format)
+    widest = max(1.0, pushes["points"].abs().max()) * 1.6
+    base = alt.Chart(pushes).encode(
+        x=alt.X("points:Q", title=None, axis=None, scale=alt.Scale(domain=[-widest, widest])),
+        y=alt.Y("clue:N", sort=None, title=None, axis=alt.Axis(labelLimit=190, labelPadding=10, grid=False)),
+        tooltip=[alt.Tooltip("clue", title="Clue"), alt.Tooltip("points:Q", format="+.1f", title="Points")])
+    bars = base.mark_bar(size=22, cornerRadiusEnd=5).encode(
+        color=alt.Color("direction:N", legend=None,
+                        scale=alt.Scale(domain=["Pushes up", "Pushes down"], range=[WATER, CLAY])))
+    words = dict(color="#eaf4f8", font="Yaldevi", fontSize=14)
+    right = base.transform_filter("datum.points >= 0").mark_text(align="left", dx=7, **words).encode(text="text")
+    left = base.transform_filter("datum.points < 0").mark_text(align="right", dx=-7, **words).encode(text="text")
+    return quiet(bars + right + left, 330)
 
 
 def all_reservoirs_page(data, model, results):
     newest = get_newest(data, model, results)
-    last = data["date"].max()
-    newest["level"] = newest["predicted"].map(label)
+    st.write(f"Every tile is one reservoir, filled to its predicted level in {HORIZON} days. "
+             f"Click a tile to open its forecast. The data ends on {data['date'].max():%d %B %Y}.")
+    show_wall([{
+        "name": r.reservoir, "area": area_name(r.range), "now": round(r.storage_now, 2), "next": round(r.predicted, 2),
+        "level": level(r.predicted), "old": bool(r.old), "date": f"{r.date:%d %b %Y}",
+    } for r in newest.itertuples()], pick_reservoir)
 
-    st.write(f"Prediction from the newest reading of each reservoir. The data ends on **{last:%d %B %Y}**.")
-    current = newest[~newest["old"]]
-    for column, name in zip(st.columns(3), ["🔴 Low", "🟡 Medium", "🟢 Good"]):
-        column.metric(name, int((current["level"] == name).sum()))
-    if newest["old"].any():
-        st.caption(f"{int(newest['old'].sum())} reservoirs are not counted above, because their newest "
-                   f"reading is more than {OLD_DAYS} days old. They are marked in the table.")
-
-    newest["range"] = newest["range"].astype(str).map(area_name)
-    table = newest.sort_values("predicted")[
-        ["reservoir", "range", "date", "storage_now", "predicted", "level", "old"]]
-    st.dataframe(
-        table, hide_index=True, width="stretch", height=520,
-        column_config={
-            "reservoir": "Reservoir", "range": "Area",
-            "date": st.column_config.DateColumn("Newest reading", format="DD MMM YYYY"),
-            "storage_now": st.column_config.ProgressColumn("Storage then", format="%.0f%%", min_value=0, max_value=130),
-            "predicted": st.column_config.ProgressColumn("28 days later", format="%.0f%%", min_value=0, max_value=130),
-            "level": "Expected level",
-            "old": st.column_config.CheckboxColumn("Old reading"),
-        },
-    )
+    with st.expander("See the same data as a table"):
+        newest["range"] = newest["range"].astype(str).map(area_name)
+        newest["level"] = newest["predicted"].map(level).str.title()
+        table = newest.sort_values("predicted")[
+            ["reservoir", "range", "date", "storage_now", "predicted", "level", "old"]]
+        st.dataframe(
+            table, hide_index=True, width="stretch", height=520,
+            column_config={
+                "reservoir": "Reservoir", "range": "Area",
+                "date": st.column_config.DateColumn("Newest reading", format="DD MMM YYYY"),
+                "storage_now": st.column_config.ProgressColumn("Storage then", format="%.0f%%", min_value=0, max_value=130),
+                "predicted": st.column_config.ProgressColumn("28 days later", format="%.0f%%", min_value=0, max_value=130),
+                "level": "Expected level",
+                "old": st.column_config.CheckboxColumn(f"Older than {OLD_DAYS} days"),
+            },
+        )
 
 
-def about_page(results, model):
+def about_page(results, model, reservoirs):
     final, simple = results["scores"]["Final model"], results["scores"]["No change"]
     low = results["low_water"]["Final model"]
-    st.markdown(f"""
-**What it does.** It predicts how full a reservoir will be {HORIZON} days later.
-
-**How good is it?** We tested it on {results['test_rows']:,} days of readings from {results['test_from']}
-to {results['test_to']}, which the model never saw in training.
-
-| | Average mistake (points) | R² |
-|---|---|---|
-| Guess "nothing will change" | {simple['MAE']:.1f} | {simple['R2']:.2f} |
-| This model | **{final['MAE']:.1f}** | **{final['R2']:.2f}** |
-
-**Please remember**
-- It does not know future rain or when gates will be opened, so sudden changes are hard to predict.
-- When a reservoir fell below {LOW}%, the model warned about it in {low['recall']:.0%} of cases.
-  When it gave a warning, it was right {low['precision']:.0%} of the time.
-- The {LOW}% and {GOOD}% limits are our own choice, not official limits.
-- This is a student project. For real decisions, ask the Irrigation Department.
-
-**Data.** Irrigation Department of Sri Lanka, collected by the
-[Major-Reservoirs-Daily-Water-Level](https://github.com/hhumal/Major-Reservoirs-Daily-Water-Level) archive,
-and [NASA POWER](https://power.larc.nasa.gov/) weather. Map: ground height from
-[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), coastline from
-[Natural Earth](https://www.naturalearthdata.com/), drawn with [three.js](https://threejs.org/). Model trained on data up to
-{model.settings['trained_on']['to']}.
+    day = lambda text: f"{pd.Timestamp(text).day} {pd.Timestamp(text):%B %Y}"  # noqa: E731
+    st.html(f"""
+<div class="about">
+  <section class="tile full">
+    <h3>How big is the average mistake?</h3>
+    <p>Smaller is better. One point is 1% of a full reservoir.</p>
+    <div class="score"><span>Guess "no change"</span><div class="bar"><i style="width:{simple['MAE'] / 15:.0%}"></i></div><b>{simple['MAE']:.1f} points</b></div>
+    <div class="score"><span>This model</span><div class="bar"><i class="ours" style="width:{final['MAE'] / 15:.0%}"></i></div><b>{final['MAE']:.1f} points</b></div>
+    <p>We tested both on days the model never saw in training: {day(results['test_from'])} to {day(results['test_to'])}.
+    R² is {final['R2']:.2f} for the model and {simple['R2']:.2f} for the simple guess.</p>
+  </section>
+  <section class="tile"><div class="big">{reservoirs}</div><p>irrigation reservoirs in Sri Lanka</p></section>
+  <section class="tile"><div class="big">{HORIZON}</div><p>days between the reading and the prediction</p></section>
+  <section class="tile"><div class="big">{results['test_rows']:,}</div><p>readings used only for testing</p></section>
+  <section class="tile full">
+    <h3>How it works</h3>
+    <div class="steps">
+      <div><span>1</span><strong>Read</strong><p>Take the newest storage reading, and rain and temperature from NASA.</p></div>
+      <div><span>2</span><strong>Find clues</strong><p>For example: rain in the last 30 days, and storage at this time in earlier years.</p></div>
+      <div><span>3</span><strong>Predict</strong><p>Two models, CatBoost and LightGBM, each give an answer. We use the average.</p></div>
+      <div><span>4</span><strong>Explain</strong><p>SHAP values show which clues moved the prediction up or down.</p></div>
+    </div>
+  </section>
+  <section class="tile wide">
+    <h3>Please remember</h3>
+    <ul>
+      <li>It does not know future rain or when gates will be opened, so sudden changes are hard to predict.</li>
+      <li>When a reservoir fell below {LOW}%, the model warned about it in {low['recall']:.0%} of cases.
+          When it gave a warning, it was right {low['precision']:.0%} of the time.</li>
+      <li>The {LOW}% and {GOOD}% limits are our own choice, not official limits.</li>
+      <li>This is a student project. For real decisions, ask the Irrigation Department.</li>
+    </ul>
+  </section>
+  <section class="tile wide">
+    <h3>Data and tools</h3>
+    <ul>
+      <li>Storage: Irrigation Department of Sri Lanka, collected by the
+          <a href="https://github.com/hhumal/Major-Reservoirs-Daily-Water-Level">Major-Reservoirs-Daily-Water-Level</a> archive.</li>
+      <li>Weather: <a href="https://power.larc.nasa.gov/">NASA POWER</a>.</li>
+      <li>Map: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a> and
+          <a href="https://www.naturalearthdata.com/">Natural Earth</a>, drawn with <a href="https://threejs.org/">three.js</a>.</li>
+      <li>Fonts: Gemunu Libre and Yaldevi by <a href="https://github.com/mooniak">Mooniak</a>, Colombo.</li>
+      <li>The model was trained on data up to {day(model.settings['trained_on']['to'])}.</li>
+    </ul>
+  </section>
+</div>
 """)
 
 
-st.title("💧 ReservoirCast LK")
-st.write("How full will Sri Lanka's irrigation reservoirs be in 28 days?")
+use_theme()
+st.html("""
+<div class="brand">
+  <img src="app/static/logo.svg" alt="">
+  <div><h1>ReservoirCast LK</h1><p>How full will Sri Lanka's reservoirs be in 28 days?</p></div>
+</div>
+""")
 
 if not (DATA / "reservoir_storage.csv").exists():
     st.error("The data is missing. Please run src/01_download_data.py and then src/02_clean_data.py first.")
@@ -302,10 +359,10 @@ if not (DATA / "reservoir_storage.csv").exists():
 
 storage, weather, info, data = get_data()
 model, results = get_model(), get_results()
-page_one, page_two, page_three = st.tabs(["Map and forecast", "All reservoirs", "About"])
+page_one, page_two, page_three = st.tabs(PAGES, key="page", on_change="rerun")
 with page_one:
     forecast_page(storage, weather, data, model, results)
 with page_two:
     all_reservoirs_page(data, model, results)
 with page_three:
-    about_page(results, model)
+    about_page(results, model, data["reservoir"].nunique())
