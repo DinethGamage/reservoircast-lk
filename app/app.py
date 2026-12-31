@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from features import DATA, FEATURES, HORIZON, build_features, load_data, one_reservoir  # noqa: E402
+from map_3d import show_map  # noqa: E402
 from model import ReservoirModel  # noqa: E402
 
 LOW, GOOD = 30, 60                      # our own limits, not official ones
@@ -43,12 +44,27 @@ def get_results():
     return json.loads((ROOT / "report" / "test_results.json").read_text(encoding="utf-8"))
 
 
+@st.cache_data
+def get_newest(data, _model, results):
+    """The newest reading of every reservoir, with its prediction and usual range."""
+    newest = data.sort_values("date").groupby("reservoir", observed=True).tail(1).copy()
+    newest["predicted"] = _model.predict(newest)
+    newest["old"] = (data["date"].max() - newest["date"]).dt.days > OLD_DAYS
+    newest["spread"] = newest["date"].dt.month.map(lambda m: results["mistake_80_by_month"][str(m)])
+    return newest
+
+
 def label(percent):
     if percent < LOW:
         return "🔴 Low"
     if percent < GOOD:
         return "🟡 Medium"
     return "🟢 Good"
+
+
+def area_name(name):
+    """The department's sheet writes Anuradhapura without the second h."""
+    return name.replace("Anuradapura", "Anuradhapura")
 
 
 def advice(percent):
@@ -83,12 +99,35 @@ def change_inputs(row, storage, weather, new_storage, new_rain):
     return result
 
 
+def pick_reservoir(name):
+    """Runs when the user clicks a tank on the map."""
+    st.session_state["reservoir"] = name
+
+
+def map_section(newest, name, day, now, predicted, changed):
+    """The 3D map. A what-if test on the newest day also changes the tank on the map."""
+    tanks = []
+    for r in newest.itertuples():
+        before, after, note = r.storage_now, r.predicted, ""
+        if changed and r.reservoir == name and r.date == day:
+            before, after, note = now, predicted, "What-if test"
+        tanks.append({
+            "name": r.reservoir, "area": area_name(r.range), "lat": r.latitude, "lon": r.longitude,
+            "capacity": r.capacity_acft, "date": f"{r.date:%d %b %Y}", "note": note,
+            "now": round(before, 1), "next": round(after, 1),
+            "from": round(max(0, after - r.spread), 1), "to": round(min(130, after + r.spread), 1),
+        })
+    show_map(tanks, {"low": LOW, "good": GOOD}, name, pick_reservoir)
+
+
 def forecast_page(storage, weather, data, model, results):
+    map_place = st.container()               # the map is on top, but drawn last (see the end)
+    st.session_state.setdefault("reservoir", "Minneriya")
     names = sorted(data["reservoir"].unique())
     left, right = st.columns([1, 2], gap="large")
 
     with left:
-        name = st.selectbox("Reservoir", names, index=names.index("Minneriya"))
+        name = st.selectbox("Reservoir (or click one on the map)", names, key="reservoir")
         mine = data[(data["reservoir"] == name) & (data["date"] >= FIRST_DAY)]
         days = mine["date"].dt.date
         picked = st.date_input("Predict from this day", value=days.max(),
@@ -117,6 +156,9 @@ def forecast_page(storage, weather, data, model, results):
     spread = results["mistake_80_by_month"][str(day.month)]
     low_end, high_end = max(0, predicted - spread), min(130, predicted + spread)
     future = row["storage_future"].iloc[0]
+
+    with map_place:
+        map_section(get_newest(data, model, results), name, day, now, predicted, changed)
 
     with right:
         one, two, three = st.columns(3)
@@ -165,11 +207,9 @@ def forecast_page(storage, weather, data, model, results):
     st.caption("How much each group of clues moves this prediction (SHAP values).")
 
 
-def all_reservoirs_page(data, model):
-    newest = data.sort_values("date").groupby("reservoir", observed=True).tail(1).copy()
-    newest["predicted"] = model.predict(newest)
+def all_reservoirs_page(data, model, results):
+    newest = get_newest(data, model, results)
     last = data["date"].max()
-    newest["old"] = (last - newest["date"]).dt.days > OLD_DAYS
     newest["level"] = newest["predicted"].map(label)
 
     st.write(f"Prediction from the newest reading of each reservoir. The data ends on **{last:%d %B %Y}**.")
@@ -180,6 +220,7 @@ def all_reservoirs_page(data, model):
         st.caption(f"{int(newest['old'].sum())} reservoirs are not counted above, because their newest "
                    f"reading is more than {OLD_DAYS} days old. They are marked in the table.")
 
+    newest["range"] = newest["range"].astype(str).map(area_name)
     table = newest.sort_values("predicted")[
         ["reservoir", "range", "date", "storage_now", "predicted", "level", "old"]]
     st.dataframe(
@@ -218,7 +259,9 @@ to {results['test_to']}, which the model never saw in training.
 
 **Data.** Irrigation Department of Sri Lanka, collected by the
 [Major-Reservoirs-Daily-Water-Level](https://github.com/hhumal/Major-Reservoirs-Daily-Water-Level) archive,
-and [NASA POWER](https://power.larc.nasa.gov/) weather. Model trained on data up to
+and [NASA POWER](https://power.larc.nasa.gov/) weather. Map: ground height from
+[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), coastline from
+[Natural Earth](https://www.naturalearthdata.com/), drawn with [three.js](https://threejs.org/). Model trained on data up to
 {model.settings['trained_on']['to']}.
 """)
 
@@ -232,10 +275,10 @@ if not (DATA / "reservoir_storage.csv").exists():
 
 storage, weather, info, data = get_data()
 model, results = get_model(), get_results()
-page_one, page_two, page_three = st.tabs(["Forecast", "All reservoirs", "About"])
+page_one, page_two, page_three = st.tabs(["Map and forecast", "All reservoirs", "About"])
 with page_one:
     forecast_page(storage, weather, data, model, results)
 with page_two:
-    all_reservoirs_page(data, model)
+    all_reservoirs_page(data, model, results)
 with page_three:
     about_page(results, model)

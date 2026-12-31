@@ -1,0 +1,20 @@
+<div class="map" role="region" aria-label="3D map of reservoirs in Sri Lanka">
+  <canvas aria-hidden="true"></canvas>
+  <div class="names"></div>
+  <div class="top">
+    <div class="switch" role="group" aria-label="Which day to show">
+      <button type="button" data-mode="now" aria-pressed="false">Today</button>
+      <button type="button" data-mode="next" aria-pressed="true">In 28 days</button>
+    </div>
+    <div class="levels" role="group" aria-label="Show or hide levels"></div>
+  </div>
+  <div class="zoom">
+    <button type="button" data-do="in" aria-label="Zoom in">+</button>
+    <button type="button" data-do="out" aria-label="Zoom out">&minus;</button>
+    <button type="button" data-do="home" aria-label="Show the whole island">&#8962;</button>
+    <button type="button" data-do="spin" aria-label="Turn the map slowly" aria-pressed="false">&#8635;</button>
+  </div>
+  <p class="help">Drag to turn. Hover over a tank for details. Click it for the full forecast.</p>
+  <div class="card" hidden></div>
+  <p class="problem" hidden>This browser cannot show 3D. Please use the list of reservoirs below.</p>
+</div>
