@@ -57,10 +57,14 @@ python -m venv .venv
 - **3D map** of Sri Lanka with real mountains. Every reservoir is a water tank filled to its level.
 - **Point** at a tank to see its prediction. **Click** it to open the full forecast.
 - Switch between **Today** and **In 28 days**, or show only low, medium or good reservoirs.
+- **Time machine**: press play and watch the real levels from September 2020 to December 2026.
+  "Driest week" and "Cyclone Ditwah" jump to two important times.
 - **What if?** Change today's storage or the recent rain, and see the prediction and the tank change.
 - Choose an old day to compare the prediction with what really happened.
 
 The map is stored in the project, so it also works without internet.
+
+![Time machine in September 2023, when 38 reservoirs were below 30%](report/figures/10_time_machine.png)
 
 ## Run the app
 
