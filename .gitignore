@@ -19,3 +19,12 @@ TOPIC_COMPARISON.md
 # Secrets
 .env
 .streamlit/secrets.toml
+
+# Local editor settings
+.claude/
+
+# Report and slides are submitted on Moodle
+*.docx
+*.pptx
+*.pdf
+*.zip

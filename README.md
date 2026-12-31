@@ -4,7 +4,7 @@ Predicting how full Sri Lanka's major irrigation reservoirs (wewa) will be **28 
 
 CM4371 - Machine Learning & Pattern Recognition, individual assignment.
 
-> **Status:** work in progress. Finished so far: data download.
+![The app](report/figures/09_app.png)
 
 ## The problem
 
@@ -21,24 +21,79 @@ gives farmers and irrigation officers time to plan.
 | Daily reservoir storage | Irrigation Department of Sri Lanka, Water Management Branch ([public sheet](https://docs.google.com/spreadsheets/d/e/2PACX-1vTcSGhi9RESl7CMCl1TQnrKe07Gx5Q696YiSB9jneIHqIP9lifpqSErgI3D5k9KtQXSdW5JpycIIr5e/pubhtml)), collected by the [Major-Reservoirs-Daily-Water-Level](https://github.com/hhumal/Major-Reservoirs-Daily-Water-Level) archive |
 | Daily rain and temperature | [NASA POWER](https://power.larc.nasa.gov/) |
 
-Published dataset link: *to be added*
+The cleaned dataset is described in [DATA_CARD.md](DATA_CARD.md). It is not published yet, because the
+archive has no licence and we are waiting for the owner's permission. The steps below build the same
+files on your computer.
+
+## Results
+
+Tested on 30,359 readings from April 2025 to November 2026, which the model never saw in training.
+MAE is the average mistake in percentage points, so smaller is better.
+
+| Model | MAE | RMSE | R² |
+|---|---|---|---|
+| Guess "nothing will change" | 11.97 | 17.58 | 0.54 |
+| Linear Regression | 10.52 | 14.40 | 0.69 |
+| **Final model (CatBoost + LightGBM)** | **8.82** | **13.26** | **0.74** |
+
+- It is better than "no change" in 69 of 74 reservoirs.
+- It is weakest in October and November, when heavy rain can fill a reservoir quickly.
+- **Low-water warnings are limited:** when a reservoir fell below 30%, the model warned about it in only
+  31% of cases. When it gave a warning, it was right 76% of the time.
 
 ## Setup
 
-You need Python 3.13. In PowerShell, from the project folder:
+You need Python 3.13. In PowerShell:
 
 ```powershell
+git clone https://github.com/DinethGamage/reservoircast-lk.git
+cd reservoircast-lk
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Run
+## Run the app
+
+The trained model is already in `models/`. The app also needs the data, so run steps 1 and 2 once:
 
 ```powershell
 .\.venv\Scripts\python.exe src\01_download_data.py
+.\.venv\Scripts\python.exe src\02_clean_data.py
+.\.venv\Scripts\python.exe -m streamlit run app\app.py
 ```
+
+Then open http://localhost:8600. The app runs on your own computer. There is no public version yet.
+
+## Repeat the whole project
+
+| Step | Script | What it does |
+|---|---|---|
+| 1 | `src/01_download_data.py` | Download reservoir and weather data |
+| 2 | `src/02_clean_data.py` | Fix dates, wrong values and repeated rows |
+| 3 | `src/03_explore_data.py` | Make charts |
+| 4 | `src/04_train_models.py` | Train baselines, tune CatBoost and LightGBM, save the final model |
+| 5 | `src/05_evaluate.py` | Test on data the model never saw, and explain it with SHAP |
+
+`src/features.py` makes the model's inputs. `src/model.py` has helper code used by training and the app.
+
+To test the app: `.\.venv\Scripts\python.exe tests\test_app.py`
+
+## Limitations
+
+- The model does not know future rain or when gates will be opened.
+- NASA rain is an estimate for a large area, not a rain gauge.
+- The 30% and 60% limits in the app are our own choice, not official limits.
+- This is a student project. Do not use it alone for real decisions.
 
 ## Related work
 
 - [kaudulla-reservoir-forecast](https://github.com/Anuradha-Herath/kaudulla-reservoir-forecast)
   predicts one reservoir (Kaudulla) 7 days ahead. ReservoirCast LK covers 74 reservoirs, 28 days ahead.
+
+## Credits
+
+- Irrigation Department of Sri Lanka, Water Management Branch
+- The [Major-Reservoirs-Daily-Water-Level](https://github.com/hhumal/Major-Reservoirs-Daily-Water-Level) archive
+- [NASA POWER](https://power.larc.nasa.gov/), NASA Langley Research Center
+- CatBoost, LightGBM, Optuna, scikit-learn, pandas, Streamlit
+- Built with help from Claude (AI assistant by Anthropic)
