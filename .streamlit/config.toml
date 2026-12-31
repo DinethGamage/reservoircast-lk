@@ -1,10 +1,35 @@
 [server]
 # The usual port 8501 is reserved by Windows on some computers
 port = 8600
+# Lets the app load its own fonts from app/static
+enableStaticServing = true
+
+[client]
+toolbarMode = "viewer"
 
 [browser]
 gatherUsageStats = false
 
+# Colours: deep water for the page, water blue for real values, lotus pink for predictions
 [theme]
-base = "light"
-primaryColor = "#257de0"
+base = "dark"
+primaryColor = "#2fa9cf"
+backgroundColor = "#071d28"
+secondaryBackgroundColor = "#0a2733"
+textColor = "#eaf4f8"
+linkColor = "#7fd0e8"
+borderColor = "#1d4557"
+font = "Yaldevi, sans-serif"
+headingFont = "'Gemunu Libre', sans-serif"
+baseRadius = "12px"
+
+# Both fonts are made by Mooniak, a type studio in Colombo
+[[theme.fontFaces]]
+family = "Yaldevi"
+url = "app/static/yaldevi.woff2"
+weight = "200 700"
+
+[[theme.fontFaces]]
+family = "Gemunu Libre"
+url = "app/static/gemunu-libre.woff2"
+weight = "200 800"
