@@ -1,0 +1,8 @@
+model,MAE,RMSE,R2
+No change,11.196,17.1,0.574
+Linear Regression,12.456,16.315,0.613
+CatBoost (normal settings),9.971,14.698,0.686
+LightGBM (normal settings),9.763,14.57,0.691
+CatBoost (tuned),9.689,14.394,0.699
+LightGBM (tuned),9.695,14.448,0.696
+Final mix,9.569,14.308,0.702

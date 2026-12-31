@@ -1,0 +1,54 @@
+{
+  "horizon_days": 28,
+  "features": [
+    "reservoir",
+    "range",
+    "storage_now",
+    "change_7d",
+    "change_14d",
+    "change_30d",
+    "rain_3d",
+    "rain_7d",
+    "rain_14d",
+    "rain_30d",
+    "rain_60d",
+    "rain_90d",
+    "tmax_14d",
+    "usual_change",
+    "last_year_level",
+    "range_storage",
+    "range_change_7d",
+    "season_sin",
+    "season_cos",
+    "capacity_acft",
+    "latitude",
+    "longitude"
+  ],
+  "catboost_weight": 0.5,
+  "trees": {
+    "catboost": 499,
+    "lightgbm": 120
+  },
+  "catboost": {
+    "loss_function": "MAE",
+    "learning_rate": 0.023231731978492907,
+    "depth": 8,
+    "l2_leaf_reg": 26.690431824362527,
+    "random_strength": 4.138040112561017
+  },
+  "lightgbm": {
+    "objective": "rmse",
+    "learning_rate": 0.01572346753524555,
+    "num_leaves": 14,
+    "min_child_samples": 20,
+    "colsample_bytree": 0.9928880808270585,
+    "subsample": 0.8837525502462139,
+    "subsample_freq": 1,
+    "reg_lambda": 0.2294977550964541
+  },
+  "trained_on": {
+    "from": "2020-10-01",
+    "to": "2025-03-03",
+    "rows": 102225
+  }
+}
