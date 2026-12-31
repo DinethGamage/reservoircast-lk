@@ -55,6 +55,9 @@ python -m venv .venv
 ## The app
 
 - **3D map** of Sri Lanka with real mountains. Every reservoir is a water tank filled to its level.
+- **3D reservoir**: a cut-open wewa shows the water now, the prediction (pink line) and the usual range.
+  More rain falls when the last 30 days were wetter.
+- **All reservoirs** page: one tile for each reservoir. Search, filter, and click a tile to open its forecast.
 - **Point** at a tank to see its prediction. **Click** it to open the full forecast.
 - Switch between **Today** and **In 28 days**, or show only low, medium or good reservoirs.
 - **Time machine**: press play and watch the real levels from September 2020 to December 2026.
@@ -62,9 +65,11 @@ python -m venv .venv
 - **What if?** Change today's storage or the recent rain, and see the prediction and the tank change.
 - Choose an old day to compare the prediction with what really happened.
 
-The map is stored in the project, so it also works without internet.
+The map and the fonts are stored in the project, so the app also works without internet.
 
 ![Time machine in September 2023, when 38 reservoirs were below 30%](report/figures/10_time_machine.png)
+
+![The page with all reservoirs](report/figures/11_all_reservoirs.png)
 
 ## Run the app
 
@@ -88,7 +93,7 @@ Then open http://localhost:8600. The app runs on your own computer. There is no 
 | 4 | `src/04_train_models.py` | Train baselines, tune CatBoost and LightGBM, save the final model |
 | 5 | `src/05_evaluate.py` | Test on data the model never saw, and explain it with SHAP |
 
-`src/build_map.py` builds the 3D island (already done, in `app/map3d/`). `src/features.py` makes the model's inputs. `src/model.py` has helper code used by training and the app.
+`src/build_map.py` builds the 3D island (already done, in `app/map3d/`). `src/features.py` makes the model's inputs. `src/model.py` has helper code used by training and the app. `app/components.py` connects the 3D parts and tiles (`app/map3d/`, `app/ui/`) with Python.
 
 To test the app: `.\.venv\Scripts\python.exe tests\test_app.py`
 
@@ -111,5 +116,6 @@ To test the app: `.\.venv\Scripts\python.exe tests\test_app.py`
 - [NASA POWER](https://power.larc.nasa.gov/), NASA Langley Research Center
 - Map: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), [Natural Earth](https://www.naturalearthdata.com/)
   and [three.js](https://threejs.org/) (MIT License)
+- Fonts: Gemunu Libre and Yaldevi by [Mooniak](https://github.com/mooniak) (SIL Open Font License)
 - CatBoost, LightGBM, Optuna, scikit-learn, pandas, Streamlit
 - Built with help from Claude (AI assistant by Anthropic)
