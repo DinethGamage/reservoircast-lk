@@ -8,6 +8,10 @@ catboost_info/
 # Raw data: anyone can get it again with src/01_download_data.py
 data/raw/
 
+# Cleaned data: waiting for the archive owner's permission before publishing
+data/processed/*.csv
+!data/processed/cleaning_report.csv
+
 # Private notes, not part of the project
 PROJECT_GUIDE.md
 TOPIC_COMPARISON.md

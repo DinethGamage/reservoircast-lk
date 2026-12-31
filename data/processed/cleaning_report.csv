@@ -1,0 +1,8 @@
+rule,rows_removed,rows_left
+Raw readings,0,152966
+No readable date (#REF!),602,152364
+No readable storage value,4254,148110
+Reading date later than publish date,41,148069
+Above 130% or below 0%,38,148031
+Repeated reading for the same day,5113,142918
+One-day typing mistake (spike),95,142823
