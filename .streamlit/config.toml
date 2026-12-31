@@ -1,0 +1,10 @@
+[server]
+# The usual port 8501 is reserved by Windows on some computers
+port = 8600
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#257de0"
